@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,24 +17,48 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AuthProvider, Role, UserProfile } from "../src/services/auth.service";
 
-type NewUserRole = "aluno" | "orientador";
+type EditableRole = "aluno" | "orientador";
+
+/** Formata o Timestamp do Firestore em texto relativo */
+function formatLastSeen(lastSeen: any): string {
+  if (!lastSeen) return "Nunca visto";
+  const date = lastSeen.toDate ? lastSeen.toDate() : new Date(lastSeen);
+  const diff = Date.now() - date.getTime();
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return "agora pouco";
+  if (minutes < 60) return `há ${minutes}min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours}h`;
+  const days = Math.floor(hours / 24);
+  return `há ${days}d`;
+}
 
 export default function AdminScreen() {
   const router = useRouter();
+  const unsubscribeRef = useRef<(() => void) | null>(null);
 
   // Estado do admin logado
   const [adminNome, setAdminNome] = useState("Admin");
+  const [adminId, setAdminId] = useState("");
 
   // Estado do formulário de criação
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [tipoNovo, setTipoNovo] = useState<NewUserRole>("aluno");
+  const [tipoNovo, setTipoNovo] = useState<EditableRole>("aluno");
   const [criando, setCriando] = useState(false);
 
-  // Estado da lista de usuários
+  // Estado da lista de usuários (tempo real)
   const [usuarios, setUsuarios] = useState<UserProfile[]>([]);
   const [loadingUsuarios, setLoadingUsuarios] = useState(true);
+
+  // Estado do modal de edição
+  const [editando, setEditando] = useState(false);
+  const [usuarioEditando, setUsuarioEditando] = useState<UserProfile | null>(null);
+  const [editNome, setEditNome] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editTipo, setEditTipo] = useState<EditableRole>("aluno");
+  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     const user = AuthProvider.getCurrentUser();
@@ -41,30 +66,30 @@ export default function AdminScreen() {
       router.replace("/");
       return;
     }
+    setAdminId(user.uid);
 
-    // Carrega nome do admin
+    // Carrega nome do admin e valida acesso
     AuthProvider.getProfile(user.uid).then((profile) => {
-      if (profile) {
-        const primeiroNome = profile.nome_completo.split(" ")[0];
-        setAdminNome(primeiroNome);
-        // Segurança: redireciona se não for admin
-        if (profile.tipo_usuario !== "admin") {
-          router.replace("/home");
-        }
+      if (!profile || profile.tipo_usuario !== "admin") {
+        router.replace("/home");
+        return;
       }
+      const primeiroNome = profile.nome_completo.split(" ")[0];
+      setAdminNome(primeiroNome);
     });
 
-    carregarUsuarios();
+    // Listener em tempo real para todos os usuários
+    unsubscribeRef.current = AuthProvider.listenToAllUsers((lista) => {
+      setUsuarios(lista.filter((u) => u.tipo_usuario !== "admin"));
+      setLoadingUsuarios(false);
+    });
+
+    return () => {
+      unsubscribeRef.current?.();
+    };
   }, []);
 
-  const carregarUsuarios = async () => {
-    setLoadingUsuarios(true);
-    const lista = await AuthProvider.getAllUsers();
-    // Filtra o próprio admin da lista
-    setUsuarios(lista.filter((u) => u.tipo_usuario !== "admin"));
-    setLoadingUsuarios(false);
-  };
-
+  // ── Criação de usuário ──────────────────────────────────────────────────
   const handleCriarUsuario = async () => {
     if (!nome.trim() || !email.trim() || !senha.trim()) {
       Alert.alert("Atenção", "Preencha todos os campos.");
@@ -76,7 +101,12 @@ export default function AdminScreen() {
     }
 
     setCriando(true);
-    const resultado = await AuthProvider.registerUser(nome.trim(), email.trim(), senha, tipoNovo);
+    const resultado = await AuthProvider.registerUser(
+      nome.trim(),
+      email.trim(),
+      senha,
+      tipoNovo,
+    );
     setCriando(false);
 
     if (resultado.sucesso) {
@@ -85,13 +115,70 @@ export default function AdminScreen() {
       setEmail("");
       setSenha("");
       setTipoNovo("aluno");
-      carregarUsuarios(); // Recarrega a lista
     } else {
       Alert.alert("Erro", resultado.erro || "Não foi possível criar o usuário.");
     }
   };
 
-  const handleLogout = async () => {
+  // ── Edição de usuário ──────────────────────────────────────────────────
+  const abrirEdicao = (usuario: UserProfile) => {
+    setUsuarioEditando(usuario);
+    setEditNome(usuario.nome_completo);
+    setEditEmail(usuario.email);
+    setEditTipo(usuario.tipo_usuario === "orientador" ? "orientador" : "aluno");
+    setEditando(true);
+  };
+
+  const fecharEdicao = () => {
+    setEditando(false);
+    setUsuarioEditando(null);
+  };
+
+  const handleSalvarEdicao = async () => {
+    if (!usuarioEditando) return;
+    if (!editNome.trim() || !editEmail.trim()) {
+      Alert.alert("Atenção", "Nome e e-mail são obrigatórios.");
+      return;
+    }
+
+    setSalvando(true);
+    const resultado = await AuthProvider.updateUser(usuarioEditando.id, {
+      nome_completo: editNome.trim(),
+      email: editEmail.trim().toLowerCase(),
+      tipo_usuario: editTipo,
+    });
+    setSalvando(false);
+
+    if (resultado.sucesso) {
+      fecharEdicao();
+    } else {
+      Alert.alert("Erro", resultado.erro || "Não foi possível salvar.");
+    }
+  };
+
+  // ── Exclusão de usuário ────────────────────────────────────────────────
+  const handleDeletarUsuario = (usuario: UserProfile) => {
+    Alert.alert(
+      "Remover Usuário",
+      `Deseja remover ${usuario.nome_completo} do sistema?\n\nEsta ação não pode ser desfeita.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Remover",
+          style: "destructive",
+          onPress: async () => {
+            const resultado = await AuthProvider.deleteUser(usuario.id);
+            if (!resultado.sucesso) {
+              Alert.alert("Erro", resultado.erro || "Não foi possível remover.");
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  // ── Logout ─────────────────────────────────────────────────────────────
+  const handleLogout = () => {
     Alert.alert("Sair", "Deseja encerrar a sessão de administrador?", [
       { text: "Cancelar", style: "cancel" },
       {
@@ -105,19 +192,23 @@ export default function AdminScreen() {
     ]);
   };
 
+  // ── Helpers de UI ──────────────────────────────────────────────────────
   const roleBadgeColor = (tipo: Role) => {
     if (tipo === "orientador") return "#8E44AD";
     if (tipo === "admin") return "#E74C3C";
     return "#27AE60";
   };
 
+  const onlineCount = usuarios.filter((u) => u.isOnline).length;
+
+  // ══════════════════════════════════════════════════════════════════════
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Header */}
+        {/* ── Header ── */}
         <View style={styles.header}>
           <View>
             <Text style={styles.headerGreeting}>Olá, {adminNome} 👋</Text>
@@ -131,9 +222,11 @@ export default function AdminScreen() {
           </TouchableOpacity>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-
-          {/* ── Formulário de criação ── */}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* ── Criar Usuário ── */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               <Ionicons name="person-add" size={18} color="#003366" /> Criar Novo Usuário
@@ -147,7 +240,6 @@ export default function AdminScreen() {
               onChangeText={setNome}
               editable={!criando}
             />
-
             <TextInput
               style={styles.input}
               placeholder="E-mail"
@@ -158,7 +250,6 @@ export default function AdminScreen() {
               keyboardType="email-address"
               editable={!criando}
             />
-
             <TextInput
               style={styles.input}
               placeholder="Senha (mín. 6 caracteres)"
@@ -169,10 +260,9 @@ export default function AdminScreen() {
               editable={!criando}
             />
 
-            {/* Seletor de tipo */}
             <Text style={styles.fieldLabel}>TIPO DE CONTA</Text>
             <View style={styles.roleRow}>
-              {(["aluno", "orientador"] as NewUserRole[]).map((r) => (
+              {(["aluno", "orientador"] as EditableRole[]).map((r) => (
                 <TouchableOpacity
                   key={r}
                   style={[styles.roleBtn, tipoNovo === r && styles.roleBtnActive(r)]}
@@ -201,22 +291,34 @@ export default function AdminScreen() {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <Ionicons name="add-circle-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+                  <Ionicons
+                    name="add-circle-outline"
+                    size={20}
+                    color="#fff"
+                    style={{ marginRight: 8 }}
+                  />
                   <Text style={styles.createBtnText}>CRIAR USUÁRIO</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
 
-          {/* ── Lista de usuários ── */}
+          {/* ── Lista de Usuários ── */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
-                <Ionicons name="people" size={18} color="#003366" /> Usuários Cadastrados
-              </Text>
-              <TouchableOpacity onPress={carregarUsuarios} style={styles.refreshBtn}>
-                <Ionicons name="refresh-outline" size={18} color="#003366" />
-              </TouchableOpacity>
+              <View>
+                <Text style={styles.sectionTitle}>
+                  <Ionicons name="people" size={18} color="#003366" /> Usuários
+                </Text>
+                {!loadingUsuarios && (
+                  <View style={styles.onlineCountRow}>
+                    <View style={styles.onlineDotSmall} />
+                    <Text style={styles.onlineCountText}>
+                      {onlineCount} online · {usuarios.length} total
+                    </Text>
+                  </View>
+                )}
+              </View>
             </View>
 
             {loadingUsuarios ? (
@@ -228,25 +330,147 @@ export default function AdminScreen() {
             ) : (
               usuarios.map((u) => (
                 <View key={u.id} style={styles.userCard}>
-                  <View style={styles.userAvatar}>
-                    <Text style={styles.userAvatarText}>
-                      {u.nome_completo.charAt(0).toUpperCase()}
-                    </Text>
+                  {/* Avatar com indicador de presença */}
+                  <View style={styles.avatarWrapper}>
+                    <View style={styles.userAvatar}>
+                      <Text style={styles.userAvatarText}>
+                        {u.nome_completo.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.presenceDot,
+                        u.isOnline ? styles.presenceDotOnline : styles.presenceDotOffline,
+                      ]}
+                    />
                   </View>
+
+                  {/* Info */}
                   <View style={styles.userInfo}>
                     <Text style={styles.userName}>{u.nome_completo}</Text>
                     <Text style={styles.userEmail}>{u.email}</Text>
+                    <View style={styles.userMetaRow}>
+                      <View
+                        style={[
+                          styles.rolePill,
+                          { backgroundColor: roleBadgeColor(u.tipo_usuario) },
+                        ]}
+                      >
+                        <Text style={styles.rolePillText}>
+                          {u.tipo_usuario.toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={styles.lastSeenText}>
+                        {u.isOnline ? "● Online" : formatLastSeen(u.lastSeen)}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={[styles.rolePill, { backgroundColor: roleBadgeColor(u.tipo_usuario) }]}>
-                    <Text style={styles.rolePillText}>{u.tipo_usuario.toUpperCase()}</Text>
+
+                  {/* Ações */}
+                  <View style={styles.userActions}>
+                    <TouchableOpacity
+                      style={styles.actionIcon}
+                      onPress={() => abrirEdicao(u)}
+                    >
+                      <Ionicons name="create-outline" size={20} color="#003366" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionIcon, styles.actionIconDelete]}
+                      onPress={() => handleDeletarUsuario(u)}
+                    >
+                      <Ionicons name="trash-outline" size={20} color="#E74C3C" />
+                    </TouchableOpacity>
                   </View>
                 </View>
               ))
             )}
           </View>
-
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* ── Modal de Edição ── */}
+      <Modal
+        visible={editando}
+        transparent
+        animationType="slide"
+        onRequestClose={fecharEdicao}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Editar Usuário</Text>
+              <TouchableOpacity onPress={fecharEdicao} disabled={salvando}>
+                <Ionicons name="close" size={24} color="#2C3E50" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalLabel}>NOME COMPLETO</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editNome}
+              onChangeText={setEditNome}
+              placeholder="Nome completo"
+              placeholderTextColor="#95a5a6"
+              editable={!salvando}
+            />
+
+            <Text style={styles.modalLabel}>E-MAIL</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editEmail}
+              onChangeText={setEditEmail}
+              placeholder="E-mail"
+              placeholderTextColor="#95a5a6"
+              autoCapitalize="none"
+              keyboardType="email-address"
+              editable={!salvando}
+            />
+
+            <Text style={styles.modalLabel}>TIPO DE CONTA</Text>
+            <View style={styles.roleRow}>
+              {(["aluno", "orientador"] as EditableRole[]).map((r) => (
+                <TouchableOpacity
+                  key={r}
+                  style={[styles.roleBtn, editTipo === r && styles.roleBtnActive(r)]}
+                  onPress={() => setEditTipo(r)}
+                  disabled={salvando}
+                >
+                  <Ionicons
+                    name={r === "aluno" ? "school-outline" : "person-outline"}
+                    size={15}
+                    color={editTipo === r ? "#fff" : "#7f8c8d"}
+                    style={{ marginRight: 5 }}
+                  />
+                  <Text style={[styles.roleBtnText, editTipo === r && styles.roleBtnTextActive]}>
+                    {r.charAt(0).toUpperCase() + r.slice(1)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalBtnCancel}
+                onPress={fecharEdicao}
+                disabled={salvando}
+              >
+                <Text style={styles.modalBtnCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtnSave, salvando && styles.createBtnDisabled]}
+                onPress={handleSalvarEdicao}
+                disabled={salvando}
+              >
+                {salvando ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.modalBtnSaveText}>Salvar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -314,17 +538,29 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
     color: "#003366",
-    marginBottom: 16,
+    marginBottom: 4,
   },
-  refreshBtn: {
-    padding: 4,
+  onlineCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  onlineDotSmall: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#27AE60",
+    marginRight: 5,
+  },
+  onlineCountText: {
+    fontSize: 12,
+    color: "#7F8C8D",
   },
   input: {
     backgroundColor: "#F9F9F9",
@@ -403,20 +639,39 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#F0F0F0",
+    gap: 10,
+  },
+  avatarWrapper: {
+    position: "relative",
   },
   userAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#003366",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
   },
   userAvatarText: {
     color: "#fff",
     fontWeight: "bold",
     fontSize: 18,
+  },
+  presenceDot: {
+    position: "absolute",
+    bottom: 1,
+    right: 1,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "#fff",
+  },
+  presenceDotOnline: {
+    backgroundColor: "#27AE60",
+  },
+  presenceDotOffline: {
+    backgroundColor: "#BDC3C7",
   },
   userInfo: {
     flex: 1,
@@ -427,19 +682,113 @@ const styles = StyleSheet.create({
     color: "#2C3E50",
   },
   userEmail: {
-    fontSize: 13,
+    fontSize: 12,
     color: "#7F8C8D",
-    marginTop: 2,
+    marginTop: 1,
+  },
+  userMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 5,
   },
   rolePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     borderRadius: 20,
   },
   rolePillText: {
     color: "#fff",
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "bold",
     letterSpacing: 0.5,
+  },
+  lastSeenText: {
+    fontSize: 11,
+    color: "#7F8C8D",
+  },
+  userActions: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  actionIcon: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: "#EBF5FB",
+  },
+  actionIconDelete: {
+    backgroundColor: "#FDEDEC",
+  },
+  // ── Modal ──────────────────────────────────────────────────────────────
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  modalCard: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: Platform.OS === "ios" ? 40 : 24,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#003366",
+  },
+  modalLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#7F8C8D",
+    letterSpacing: 1,
+    marginBottom: 6,
+    marginLeft: 2,
+  },
+  modalInput: {
+    backgroundColor: "#F9F9F9",
+    padding: 13,
+    borderRadius: 10,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#E8E8E8",
+    fontSize: 15,
+    color: "#2C3E50",
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+  },
+  modalBtnCancel: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: "#E0E0E0",
+    alignItems: "center",
+  },
+  modalBtnCancelText: {
+    color: "#7F8C8D",
+    fontWeight: "600",
+    fontSize: 15,
+  },
+  modalBtnSave: {
+    flex: 2,
+    padding: 14,
+    borderRadius: 10,
+    backgroundColor: "#003366",
+    alignItems: "center",
+  },
+  modalBtnSaveText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 15,
   },
 });

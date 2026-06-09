@@ -1,3 +1,4 @@
+import { deleteApp, initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
   getAuth,
@@ -5,8 +6,18 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { initializeApp, deleteApp } from "firebase/app";
-import { collection, doc, getDoc, getDocs, orderBy, query, setDoc } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 import { auth, db, firebaseConfig } from "../../lib/firebase";
 
 export type Role = "aluno" | "orientador" | "admin";
@@ -16,16 +27,29 @@ export interface UserProfile {
   email: string;
   tipo_usuario: Role;
   nome_completo: string;
+  isOnline?: boolean;
+  lastSeen?: any; // Firestore Timestamp
 }
 
 export const AuthProvider = {
+  /**
+   * Realiza login e marca o usuário como online no Firestore.
+   */
   login: async (email: string, senha: string) => {
-    const userCredential = await signInWithEmailAndPassword(
+    const credential = await signInWithEmailAndPassword(
       auth,
       email.toLowerCase().trim(),
       senha,
     );
-    return userCredential.user;
+    const user = credential.user;
+
+    // Marca como online
+    await updateDoc(doc(db, "usuarios", user.uid), {
+      isOnline: true,
+      lastSeen: serverTimestamp(),
+    }).catch(() => {}); // Ignora erro caso o doc ainda não exista
+
+    return user;
   },
 
   /**
@@ -33,8 +57,16 @@ export const AuthProvider = {
    * Usa um app Firebase secundário temporário para que a sessão do admin
    * não seja substituída pelo novo usuário.
    */
-  registerUser: async (nome: string, email: string, senha: string, tipo: Exclude<Role, "admin">) => {
-    const secondaryApp = initializeApp(firebaseConfig, `user-creation-${Date.now()}`);
+  registerUser: async (
+    nome: string,
+    email: string,
+    senha: string,
+    tipo: Exclude<Role, "admin">,
+  ) => {
+    const secondaryApp = initializeApp(
+      firebaseConfig,
+      `user-creation-${Date.now()}`,
+    );
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
@@ -51,6 +83,8 @@ export const AuthProvider = {
         nome_completo: nome,
         email: email.toLowerCase().trim(),
         tipo_usuario: tipo,
+        isOnline: false,
+        lastSeen: null,
         criado_em: new Date().toISOString(),
       });
 
@@ -71,7 +105,17 @@ export const AuthProvider = {
     }
   },
 
+  /**
+   * Realiza logout e marca o usuário como offline no Firestore.
+   */
   logout: async () => {
+    const user = auth.currentUser;
+    if (user) {
+      await updateDoc(doc(db, "usuarios", user.uid), {
+        isOnline: false,
+        lastSeen: serverTimestamp(),
+      }).catch(() => {});
+    }
     await signOut(auth);
   },
 
@@ -86,6 +130,8 @@ export const AuthProvider = {
           email: data.email,
           tipo_usuario: data.tipo_usuario as Role,
           nome_completo: data.nome_completo,
+          isOnline: data.isOnline ?? false,
+          lastSeen: data.lastSeen ?? null,
         };
       }
       return null;
@@ -95,22 +141,55 @@ export const AuthProvider = {
     }
   },
 
-  getAllUsers: async (): Promise<UserProfile[]> => {
-    try {
-      const q = query(collection(db, "usuarios"), orderBy("nome_completo"));
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((docSnap) => {
+  /**
+   * Listener em tempo real de todos os usuários (exceto admins).
+   * Retorna a função de cancelamento do listener.
+   */
+  listenToAllUsers: (callback: (users: UserProfile[]) => void) => {
+    const q = query(collection(db, "usuarios"), orderBy("nome_completo"));
+    return onSnapshot(q, (snapshot) => {
+      const users: UserProfile[] = snapshot.docs.map((docSnap) => {
         const data = docSnap.data();
         return {
           id: docSnap.id,
           email: data.email,
           tipo_usuario: data.tipo_usuario as Role,
           nome_completo: data.nome_completo,
+          isOnline: data.isOnline ?? false,
+          lastSeen: data.lastSeen ?? null,
         };
       });
+      callback(users);
+    });
+  },
+
+  /**
+   * Atualiza campos editáveis de um usuário no Firestore.
+   */
+  updateUser: async (
+    uid: string,
+    data: Partial<Pick<UserProfile, "nome_completo" | "email" | "tipo_usuario">>,
+  ) => {
+    try {
+      await updateDoc(doc(db, "usuarios", uid), { ...data });
+      return { sucesso: true };
     } catch (error) {
-      console.error("Erro ao listar usuários:", error);
-      return [];
+      console.error("Erro ao atualizar usuário:", error);
+      return { sucesso: false, erro: "Erro ao salvar as alterações." };
+    }
+  },
+
+  /**
+   * Remove o documento do usuário do Firestore.
+   * Nota: a conta no Firebase Auth permanece — apenas o perfil é removido.
+   */
+  deleteUser: async (uid: string) => {
+    try {
+      await deleteDoc(doc(db, "usuarios", uid));
+      return { sucesso: true };
+    } catch (error) {
+      console.error("Erro ao deletar usuário:", error);
+      return { sucesso: false, erro: "Erro ao remover o usuário." };
     }
   },
 
