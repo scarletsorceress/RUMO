@@ -31,7 +31,23 @@ export default function HomeScreen() {
         return;
       }
 
-      // 1. Configura Nome
+      // 1. Busca o Perfil
+      let profile;
+      try {
+        profile = await AuthProvider.getProfile(user.uid);
+        if (profile) {
+          // Redireciona admin que caiu na home
+          if (profile.tipo_usuario === "admin") {
+            router.replace("/admin");
+            return;
+          }
+          setPerfil((profile.tipo_usuario || "aluno").toUpperCase());
+        }
+      } catch (error) {
+        setPerfil("ALUNO");
+      }
+
+      // 2. Configura Nome
       let nome = user.displayName || user.email?.split('@')[0] || "Usuário";
       nome = nome
         .split(' ')
@@ -39,18 +55,7 @@ export default function HomeScreen() {
         .join(' ');
       setNomeUsuario(nome);
 
-      // 2. Busca o Perfil
-      try {
-        const profile = await AuthProvider.getProfile(user.uid);
-        if (profile) {
-          setPerfil((profile.tipo_usuario || "aluno").toUpperCase());
-        }
-      } catch (error) {
-        setPerfil("ALUNO");
-      }
-
       // 3. Ativa o ouvinte em Tempo Real para as equipes
-      // Evita piscar a tela (flicker) tirando o setLoading quando os dados chegarem
       unsubscribeEquipes = await EquipeProvider.ouvirMinhasEquipes((minhasEquipes) => {
         setEquipes(minhasEquipes);
         setLoadingEquipes(false);
@@ -66,6 +71,7 @@ export default function HomeScreen() {
       }
     };
   }, []);
+
 
   const handleLogout = async () => {
     try {

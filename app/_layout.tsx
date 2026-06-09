@@ -3,13 +3,16 @@ import { Stack } from "expo-router";
 export default function RootLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      {/* Define a tela inicial padrão */}
+      {/* Tela de Login */}
       <Stack.Screen name="index" />
 
-      {/* Define a Home. A opção gestureEnabled: false impede que no iOS o usuário arraste para voltar ao login */}
+      {/* Home para Aluno e Orientador */}
       <Stack.Screen name="home" options={{ gestureEnabled: false }} />
 
-      {/* Define a tela de Criar Equipe */}
+      {/* Painel do Administrador */}
+      <Stack.Screen name="admin" options={{ gestureEnabled: false }} />
+
+      {/* Tela de Criar Equipe */}
       <Stack.Screen name="criar-equipe" />
     </Stack>
   );
