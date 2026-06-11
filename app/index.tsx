@@ -32,7 +32,7 @@ export default function LoginScreen() {
       }
     });
     return unsubscribe;
-  }, []);
+  }, [router]);
 
   const handleLogin = async () => {
     if (!email || !senha) {

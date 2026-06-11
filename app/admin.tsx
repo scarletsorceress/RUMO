@@ -33,13 +33,19 @@ function formatLastSeen(lastSeen: any): string {
   return `há ${days}d`;
 }
 
+function getRoleBtnActiveStyle(tipo: string) {
+  return {
+    backgroundColor: tipo === "orientador" ? "#8E44AD" : "#27AE60",
+    borderColor: tipo === "orientador" ? "#8E44AD" : "#27AE60",
+  };
+}
+
 export default function AdminScreen() {
   const router = useRouter();
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   // Estado do admin logado
   const [adminNome, setAdminNome] = useState("Admin");
-  const [adminId, setAdminId] = useState("");
 
   // Estado do formulário de criação
   const [nome, setNome] = useState("");
@@ -66,7 +72,6 @@ export default function AdminScreen() {
       router.replace("/");
       return;
     }
-    setAdminId(user.uid);
 
     // Carrega nome do admin e valida acesso
     AuthProvider.getProfile(user.uid).then((profile) => {
@@ -87,7 +92,7 @@ export default function AdminScreen() {
     return () => {
       unsubscribeRef.current?.();
     };
-  }, []);
+  }, [router]);
 
   // ── Criação de usuário ──────────────────────────────────────────────────
   const handleCriarUsuario = async () => {
@@ -265,7 +270,7 @@ export default function AdminScreen() {
               {(["aluno", "orientador"] as EditableRole[]).map((r) => (
                 <TouchableOpacity
                   key={r}
-                  style={[styles.roleBtn, tipoNovo === r && styles.roleBtnActive(r)]}
+                  style={[styles.roleBtn, tipoNovo === r && getRoleBtnActiveStyle(r)]}
                   onPress={() => setTipoNovo(r)}
                   disabled={criando}
                 >
@@ -431,7 +436,7 @@ export default function AdminScreen() {
               {(["aluno", "orientador"] as EditableRole[]).map((r) => (
                 <TouchableOpacity
                   key={r}
-                  style={[styles.roleBtn, editTipo === r && styles.roleBtnActive(r)]}
+                  style={[styles.roleBtn, editTipo === r && getRoleBtnActiveStyle(r)]}
                   onPress={() => setEditTipo(r)}
                   disabled={salvando}
                 >
@@ -596,10 +601,6 @@ const styles = StyleSheet.create({
     borderColor: "#E0E0E0",
     backgroundColor: "#F9F9F9",
   },
-  roleBtnActive: (tipo: string) => ({
-    backgroundColor: tipo === "orientador" ? "#8E44AD" : "#27AE60",
-    borderColor: tipo === "orientador" ? "#8E44AD" : "#27AE60",
-  }),
   roleBtnText: {
     color: "#7f8c8d",
     fontWeight: "600",
