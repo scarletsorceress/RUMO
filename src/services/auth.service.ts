@@ -1,14 +1,13 @@
-import { deleteApp, initializeApp } from "firebase/app";
+import { deleteApp, initializeApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
   getAuth,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
-} from "firebase/auth";
+} from 'firebase/auth';
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -17,51 +16,59 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-} from "firebase/firestore";
-import { auth, db, firebaseConfig } from "../../lib/firebase";
+} from 'firebase/firestore';
+import { auth, db, firebaseConfig } from '../../lib/firebase';
+import { Role, UserProfile } from '../types';
 
-export type Role = "aluno" | "orientador" | "admin";
-
-export interface UserProfile {
-  id: string;
-  email: string;
-  tipo_usuario: Role;
-  nome_completo: string;
-  isOnline?: boolean;
-  lastSeen?: any; // Firestore Timestamp
+/** Maps a raw Firestore document to a typed UserProfile. */
+function mapDocToProfile(id: string, data: any): UserProfile {
+  return {
+    id,
+    email: data.email,
+    role: data.tipo_usuario as Role,
+    fullName: data.nome_completo,
+    isOnline: data.isOnline ?? false,
+    lastSeen: data.lastSeen ?? null,
+    isActive: data.isActive ?? true,
+  };
 }
 
-export const AuthProvider = {
+export const AuthService = {
   /**
-   * Realiza login e marca o usuário como online no Firestore.
+   * Signs in the user and marks them as online in Firestore.
    */
-  login: async (email: string, senha: string) => {
+  login: async (email: string, password: string) => {
     const credential = await signInWithEmailAndPassword(
       auth,
       email.toLowerCase().trim(),
-      senha,
+      password,
     );
     const user = credential.user;
 
-    // Marca como online
-    await updateDoc(doc(db, "usuarios", user.uid), {
+    // Block deactivated accounts before marking them online
+    const profile = await getDoc(doc(db, 'usuarios', user.uid));
+    if (profile.exists() && profile.data().isActive === false) {
+      await signOut(auth);
+      throw new Error('ACCOUNT_DEACTIVATED');
+    }
+
+    await updateDoc(doc(db, 'usuarios', user.uid), {
       isOnline: true,
       lastSeen: serverTimestamp(),
-    }).catch(() => {}); // Ignora erro caso o doc ainda não exista
+    }).catch(() => {});
 
     return user;
   },
 
   /**
-   * Cria um novo usuário (aluno ou orientador) mantendo o admin autenticado.
-   * Usa um app Firebase secundário temporário para que a sessão do admin
-   * não seja substituída pelo novo usuário.
+   * Creates a new user (student or advisor) while keeping the admin session active.
+   * Uses a temporary secondary Firebase app so the admin's session is not replaced.
    */
   registerUser: async (
-    nome: string,
+    fullName: string,
     email: string,
-    senha: string,
-    tipo: Exclude<Role, "admin">,
+    password: string,
+    role: Exclude<Role, 'admin'>,
   ) => {
     const secondaryApp = initializeApp(
       firebaseConfig,
@@ -73,45 +80,45 @@ export const AuthProvider = {
       const credential = await createUserWithEmailAndPassword(
         secondaryAuth,
         email.toLowerCase().trim(),
-        senha,
+        password,
       );
       const newUser = credential.user;
 
-      await updateProfile(newUser, { displayName: nome });
+      await updateProfile(newUser, { displayName: fullName });
 
-      await setDoc(doc(db, "usuarios", newUser.uid), {
-        nome_completo: nome,
+      await setDoc(doc(db, 'usuarios', newUser.uid), {
+        nome_completo: fullName,
         email: email.toLowerCase().trim(),
-        tipo_usuario: tipo,
+        tipo_usuario: role,
         isOnline: false,
         lastSeen: null,
         criado_em: new Date().toISOString(),
       });
 
       await signOut(secondaryAuth);
-      return { sucesso: true };
+      return { success: true };
     } catch (error: any) {
-      let mensagem = "Erro ao criar usuário.";
-      if (error.code === "auth/email-already-in-use") {
-        mensagem = "Este e-mail já está cadastrado.";
-      } else if (error.code === "auth/weak-password") {
-        mensagem = "A senha deve ter pelo menos 6 caracteres.";
-      } else if (error.code === "auth/invalid-email") {
-        mensagem = "O e-mail informado é inválido.";
+      let message = 'Erro ao criar usuário.';
+      if (error.code === 'auth/email-already-in-use') {
+        message = 'Este e-mail já está cadastrado.';
+      } else if (error.code === 'auth/weak-password') {
+        message = 'A senha deve ter pelo menos 6 caracteres.';
+      } else if (error.code === 'auth/invalid-email') {
+        message = 'O e-mail informado é inválido.';
       }
-      return { sucesso: false, erro: mensagem };
+      return { success: false, error: message };
     } finally {
       await deleteApp(secondaryApp);
     }
   },
 
   /**
-   * Realiza logout e marca o usuário como offline no Firestore.
+   * Signs out the user and marks them as offline in Firestore.
    */
   logout: async () => {
     const user = auth.currentUser;
     if (user) {
-      await updateDoc(doc(db, "usuarios", user.uid), {
+      await updateDoc(doc(db, 'usuarios', user.uid), {
         isOnline: false,
         lastSeen: serverTimestamp(),
       }).catch(() => {});
@@ -121,79 +128,89 @@ export const AuthProvider = {
 
   getProfile: async (uid: string): Promise<UserProfile | null> => {
     try {
-      const docRef = doc(db, "usuarios", uid);
-      const docSnap = await getDoc(docRef);
+      const docSnap = await getDoc(doc(db, 'usuarios', uid));
       if (docSnap.exists()) {
-        const data = docSnap.data();
-        return {
-          id: uid,
-          email: data.email,
-          tipo_usuario: data.tipo_usuario as Role,
-          nome_completo: data.nome_completo,
-          isOnline: data.isOnline ?? false,
-          lastSeen: data.lastSeen ?? null,
-        };
+        return mapDocToProfile(uid, docSnap.data());
       }
       return null;
     } catch (error) {
-      console.error("Erro ao obter perfil:", error);
+      console.error('Error fetching profile:', error);
       return null;
     }
   },
 
   /**
-   * Listener em tempo real de todos os usuários (exceto admins).
-   * Retorna a função de cancelamento do listener.
+   * Real-time listener for all users. Returns the unsubscribe function.
    */
   listenToAllUsers: (callback: (users: UserProfile[]) => void) => {
-    const q = query(collection(db, "usuarios"), orderBy("nome_completo"));
+    const q = query(collection(db, 'usuarios'), orderBy('nome_completo'));
     return onSnapshot(q, (snapshot) => {
-      const users: UserProfile[] = snapshot.docs.map((docSnap) => {
-        const data = docSnap.data();
-        return {
-          id: docSnap.id,
-          email: data.email,
-          tipo_usuario: data.tipo_usuario as Role,
-          nome_completo: data.nome_completo,
-          isOnline: data.isOnline ?? false,
-          lastSeen: data.lastSeen ?? null,
-        };
-      });
+      const users: UserProfile[] = snapshot.docs.map((docSnap) =>
+        mapDocToProfile(docSnap.id, docSnap.data()),
+      );
       callback(users);
     });
   },
 
   /**
-   * Atualiza campos editáveis de um usuário no Firestore.
+   * Updates editable fields of a user in Firestore.
+   * Maps English field names back to the Firestore schema.
    */
   updateUser: async (
     uid: string,
-    data: Partial<Pick<UserProfile, "nome_completo" | "email" | "tipo_usuario">>,
+    data: { fullName?: string; email?: string; role?: Role },
   ) => {
     try {
-      await updateDoc(doc(db, "usuarios", uid), { ...data });
-      return { sucesso: true };
+      const firestoreData: Record<string, any> = {};
+      if (data.fullName !== undefined) firestoreData.nome_completo = data.fullName;
+      if (data.email !== undefined) firestoreData.email = data.email;
+      if (data.role !== undefined) firestoreData.tipo_usuario = data.role;
+
+      await updateDoc(doc(db, 'usuarios', uid), firestoreData);
+      return { success: true };
     } catch (error) {
-      console.error("Erro ao atualizar usuário:", error);
-      return { sucesso: false, erro: "Erro ao salvar as alterações." };
+      console.error('Error updating user:', error);
+      return { success: false, error: 'Erro ao salvar as alterações.' };
     }
   },
 
   /**
-   * Remove o documento do usuário do Firestore.
-   * Nota: a conta no Firebase Auth permanece — apenas o perfil é removido.
+   * Deactivates a user by setting isActive: false in Firestore.
+   *
+   * We intentionally do NOT delete the Firebase Auth account here because
+   * the client SDK cannot delete other users' Auth accounts — only the
+   * Firebase Admin SDK (server-side) can do that. Hard-deleting the Firestore
+   * document while leaving the Auth account would permanently block re-creation
+   * of the same email address. Soft-delete avoids this problem and also
+   * preserves data integrity (messages, files, etc. keep a valid author reference).
    */
-  deleteUser: async (uid: string) => {
+  deactivateUser: async (uid: string) => {
     try {
-      await deleteDoc(doc(db, "usuarios", uid));
-      return { sucesso: true };
+      await updateDoc(doc(db, 'usuarios', uid), {
+        isActive: false,
+        isOnline: false,
+      });
+      return { success: true };
     } catch (error) {
-      console.error("Erro ao deletar usuário:", error);
-      return { sucesso: false, erro: "Erro ao remover o usuário." };
+      console.error('Error deactivating user:', error);
+      return { success: false, error: 'Erro ao desativar o usuário.' };
     }
   },
 
-  getCurrentUser: () => {
-    return auth.currentUser;
+  /**
+   * Reactivates a soft-deleted user.
+   */
+  reactivateUser: async (uid: string) => {
+    try {
+      await updateDoc(doc(db, 'usuarios', uid), {
+        isActive: true,
+      });
+      return { success: true };
+    } catch (error) {
+      console.error('Error reactivating user:', error);
+      return { success: false, error: 'Erro ao reativar o usuário.' };
+    }
   },
+
+  getCurrentUser: () => auth.currentUser,
 };

@@ -1,68 +1,59 @@
-import { auth } from "../lib/firebase";
-import { useRouter } from "expo-router";
-import { onAuthStateChanged } from "firebase/auth";
-import { useEffect, useState } from "react";
+import { onAuthStateChanged } from 'firebase/auth';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
-  Alert,
   ActivityIndicator,
+  Alert,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-} from "react-native";
-import { AuthProvider } from "../src/services/auth.service";
+} from 'react-native';
+import { Colors } from '../constants/colors';
+import { auth } from '../lib/firebase';
+import { AuthService } from '../src/services/auth.service';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [senha, setSenha] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Se já estiver autenticado, redireciona baseado no perfil
+  // Redirect already-authenticated users to the correct screen
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        const profile = await AuthProvider.getProfile(user.uid);
-        if (profile?.tipo_usuario === "admin") {
-          router.replace("/admin");
-        } else {
-          router.replace("/home");
-        }
+        const profile = await AuthService.getProfile(user.uid);
+        router.replace(profile?.role === 'admin' ? '/admin' : '/home');
       }
     });
     return unsubscribe;
   }, [router]);
 
   const handleLogin = async () => {
-    if (!email || !senha) {
-      Alert.alert("Erro", "Preencha e-mail e senha.");
+    if (!email || !password) {
+      Alert.alert('Erro', 'Preencha e-mail e senha.');
       return;
     }
 
     setLoading(true);
     try {
-      const user = await AuthProvider.login(email, senha);
-      const profile = await AuthProvider.getProfile(user.uid);
-
-      if (profile?.tipo_usuario === "admin") {
-        router.replace("/admin");
-      } else {
-        router.replace("/home");
-      }
+      const user = await AuthService.login(email, password);
+      const profile = await AuthService.getProfile(user.uid);
+      router.replace(profile?.role === 'admin' ? '/admin' : '/home');
     } catch (error: any) {
-      if (error.message === "ACCOUNT_DEACTIVATED") {
+      if (error.message === 'ACCOUNT_DEACTIVATED') {
         Alert.alert(
-          "Conta Desativada",
-          "Sua conta foi desativada pelo administrador. Entre em contato para mais informações.",
+          'Conta Desativada',
+          'Sua conta foi desativada pelo administrador. Entre em contato para mais informações.',
         );
       } else {
-        Alert.alert("Acesso Negado", "E-mail ou senha incorretos.");
+        Alert.alert('Acesso Negado', 'E-mail ou senha incorretos.');
       }
     } finally {
       setLoading(false);
     }
-
   };
 
   return (
@@ -74,7 +65,7 @@ export default function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder="E-mail"
-          placeholderTextColor="#7F8C8D"
+          placeholderTextColor={Colors.textMuted}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -84,22 +75,22 @@ export default function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder="Senha"
-          placeholderTextColor="#7F8C8D"
-          value={senha}
-          onChangeText={setSenha}
+          placeholderTextColor={Colors.textMuted}
+          value={password}
+          onChangeText={setPassword}
           secureTextEntry
           editable={!loading}
         />
 
         <TouchableOpacity
-          style={[styles.btnPrimary, loading && styles.btnDisabled]}
+          style={[styles.loginButton, loading && styles.loginButtonDisabled]}
           onPress={handleLogin}
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#FFF" />
+            <ActivityIndicator color={Colors.white} />
           ) : (
-            <Text style={styles.btnPrimaryText}>ENTRAR</Text>
+            <Text style={styles.loginButtonText}>ENTRAR</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -110,56 +101,39 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#003366",
-    justifyContent: "center",
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
     padding: 20,
   },
-  logoText: {
-    fontSize: 42,
-    fontWeight: "900",
-    color: "#FFFFFF",
-    textAlign: "center",
-  },
-  tagline: {
-    color: "#BDC3C7",
-    textAlign: "center",
-    marginBottom: 30,
-    letterSpacing: 1,
-  },
+  logoText: { fontSize: 42, fontWeight: '900', color: Colors.white, textAlign: 'center' },
+  tagline: { color: Colors.textLight, textAlign: 'center', marginBottom: 30, letterSpacing: 1 },
   card: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.white,
     borderRadius: 15,
     padding: 25,
     elevation: 10,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
   },
   input: {
-    backgroundColor: "#F9F9F9",
+    backgroundColor: Colors.cardBackground,
     padding: 15,
     borderRadius: 8,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#E0E0E0",
+    borderColor: Colors.border,
     fontSize: 15,
-    color: "#2C3E50",
+    color: Colors.textPrimary,
   },
-  btnPrimary: {
-    backgroundColor: "#27AE60",
+  loginButton: {
+    backgroundColor: Colors.success,
     padding: 15,
     borderRadius: 8,
-    alignItems: "center",
+    alignItems: 'center',
     marginTop: 10,
   },
-  btnDisabled: {
-    backgroundColor: "#95a5a6",
-  },
-  btnPrimaryText: {
-    color: "#FFF",
-    fontWeight: "bold",
-    fontSize: 16,
-    letterSpacing: 1,
-  },
+  loginButtonDisabled: { backgroundColor: Colors.textPlaceholder },
+  loginButtonText: { color: Colors.white, fontWeight: 'bold', fontSize: 16, letterSpacing: 1 },
 });

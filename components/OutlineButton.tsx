@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, TouchableOpacityProps } from 'react-native';
-import { Colors } from '../constants/Colors';
+import { Colors } from '../constants/colors';
 
 interface OutlineButtonProps extends TouchableOpacityProps {
   title: string;
@@ -17,7 +17,7 @@ const styles = StyleSheet.create({
   button: {
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: Colors.textWhite,
+    borderColor: Colors.white,
     borderRadius: 20,
     height: 55,
     justifyContent: 'center',
@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   text: {
-    color: Colors.textWhite,
+    color: Colors.white,
     fontSize: 16,
     fontWeight: 'bold',
   },
