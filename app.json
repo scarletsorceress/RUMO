@@ -9,7 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rumo.app",
+      "infoPlist": {
+        "NSUserNotificationUsageDescription": "O RUMO envia lembretes das suas reuniões e chamadas agendadas."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -37,6 +41,15 @@
           "dark": {
             "backgroundColor": "#000000"
           }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#003366",
+          "sounds": [],
+          "iosDisplayInForeground": true
         }
       ]
     ],

@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -9,79 +9,75 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-} from "react-native";
-import { EquipeProvider } from "../src/services/equipe.service";
+} from 'react-native';
+import { Colors } from '../constants/colors';
+import { TeamService } from '../src/services/team.service';
 
-export default function CriarEquipeScreen() {
+export default function CreateTeamScreen() {
   const router = useRouter();
-  const [nome, setNome] = useState("");
-  const [tema, setTema] = useState("");
-  const [alunosStr, setAlunosStr] = useState("");
+  const [name, setName] = useState('');
+  const [topic, setTopic] = useState('');
+  const [studentEmails, setStudentEmails] = useState('');
 
-  const handleSalvar = async () => {
-    if (!nome || !tema || !alunosStr) {
-      return Alert.alert(
-        "Atenção",
-        "Preencha todos os campos, incluindo os alunos.",
-      );
+  const handleSave = async () => {
+    if (!name || !topic || !studentEmails) {
+      return Alert.alert('Atenção', 'Preencha todos os campos, incluindo os alunos.');
     }
 
-    const resultado = await EquipeProvider.criar(nome, tema, alunosStr);
+    const result = await TeamService.create(name, topic, studentEmails);
 
-    if (resultado.sucesso) {
-      Alert.alert("Sucesso", "Equipe registrada no sistema!");
+    if (result.success) {
+      Alert.alert('Sucesso', 'Equipe registrada no sistema!');
       router.back();
     } else {
-      Alert.alert("Erro", resultado.erro || "Não foi possível criar. Verifique suas permissões.");
+      Alert.alert('Erro', result.error || 'Não foi possível criar. Verifique suas permissões.');
     }
   };
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
       <Text style={styles.title}>Nova Equipe</Text>
 
-      <View style={styles.box}>
+      <View style={styles.card}>
         <Text style={styles.label}>Nome da Equipe</Text>
         <TextInput
           style={styles.input}
-          value={nome}
-          onChangeText={setNome}
+          value={name}
+          onChangeText={setName}
           placeholder="Ex: Grupo Alpha"
+          placeholderTextColor={Colors.textPlaceholder}
         />
 
         <Text style={styles.label}>Tema do TCC</Text>
         <TextInput
-          style={[styles.input, styles.area]}
-          value={tema}
-          onChangeText={setTema}
+          style={[styles.input, styles.textArea]}
+          value={topic}
+          onChangeText={setTopic}
           placeholder="Descreva o problema de pesquisa..."
+          placeholderTextColor={Colors.textPlaceholder}
           multiline
         />
 
-        <Text style={styles.label}>
-          E-mails dos Alunos (separados por vírgula)
-        </Text>
+        <Text style={styles.label}>E-mails dos Alunos (separados por vírgula)</Text>
         <TextInput
           style={styles.input}
-          value={alunosStr}
-          onChangeText={setAlunosStr}
+          value={studentEmails}
+          onChangeText={setStudentEmails}
           placeholder="aluno1@tcc.com, aluno2@tcc.com"
+          placeholderTextColor={Colors.textPlaceholder}
           keyboardType="email-address"
           autoCapitalize="none"
         />
 
-        <TouchableOpacity style={styles.saveBtn} onPress={handleSalvar}>
-          <Text style={styles.saveBtnText}>SALVAR EQUIPE</Text>
+        <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
+          <Text style={styles.saveButtonText}>SALVAR EQUIPE</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.cancelBtn}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.cancelBtnText}>Cancelar</Text>
+        <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()}>
+          <Text style={styles.cancelButtonText}>Cancelar</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -91,42 +87,52 @@ export default function CriarEquipeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F7F6",
+    backgroundColor: Colors.background,
     padding: 20,
-    justifyContent: "center",
+    justifyContent: 'center',
   },
   title: {
     fontSize: 24,
-    fontWeight: "bold",
-    color: "#003366",
+    fontWeight: 'bold',
+    color: Colors.primary,
     marginBottom: 20,
-    textAlign: "center",
+    textAlign: 'center',
   },
-  box: { backgroundColor: "#FFF", padding: 20, borderRadius: 12, elevation: 5 },
+  card: {
+    backgroundColor: Colors.white,
+    padding: 20,
+    borderRadius: 12,
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
   label: {
     fontSize: 12,
-    fontWeight: "bold",
-    color: "#7F8C8D",
+    fontWeight: 'bold',
+    color: Colors.textMuted,
     marginBottom: 5,
     marginLeft: 5,
   },
   input: {
-    backgroundColor: "#F9F9F9",
+    backgroundColor: Colors.cardBackground,
     padding: 15,
     borderRadius: 8,
     marginBottom: 15,
     borderWidth: 1,
-    borderColor: "#EEE",
+    borderColor: Colors.border,
+    color: Colors.textPrimary,
   },
-  area: { height: 80, textAlignVertical: "top" },
-  saveBtn: {
-    backgroundColor: "#003366",
+  textArea: { height: 80, textAlignVertical: 'top' },
+  saveButton: {
+    backgroundColor: Colors.primary,
     padding: 15,
     borderRadius: 8,
-    alignItems: "center",
+    alignItems: 'center',
     marginTop: 10,
   },
-  saveBtnText: { color: "#FFF", fontWeight: "bold" },
-  cancelBtn: { padding: 15, alignItems: "center", marginTop: 5 },
-  cancelBtnText: { color: "#95A5A6", fontWeight: "bold" },
+  saveButtonText: { color: Colors.white, fontWeight: 'bold' },
+  cancelButton: { padding: 15, alignItems: 'center', marginTop: 5 },
+  cancelButtonText: { color: Colors.textPlaceholder, fontWeight: 'bold' },
 });

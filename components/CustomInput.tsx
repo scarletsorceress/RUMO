@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { Colors } from '../constants/Colors';
+import { Colors } from '../constants/colors';
 
 interface CustomInputProps extends TextInputProps {
   label: string;
@@ -20,7 +20,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   label: {
-    color: Colors.textWhite,
+    color: Colors.white,
     fontSize: 12,
     fontWeight: '500',
     marginBottom: 6,
@@ -28,11 +28,11 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   input: {
-    backgroundColor: Colors.inputBackground,
+    backgroundColor: Colors.cardBackground,
     borderRadius: 20,
     height: 65,
     paddingHorizontal: 20,
     fontSize: 16,
-    color: Colors.textBlack,
+    color: Colors.textPrimary,
   },
 });

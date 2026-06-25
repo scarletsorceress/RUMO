@@ -1,0 +1,20 @@
+import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
+
+// Configuração do Firebase
+export const firebaseConfig = {
+  apiKey: "AIzaSyAML2mpLPcDJBlFSwgo38A29B2NIhUjZyE",
+  authDomain: "rumo-69140.firebaseapp.com",
+  projectId: "rumo-69140",
+  storageBucket: "rumo-69140.firebasestorage.app",
+  messagingSenderId: "792365190957",
+  appId: "1:792365190957:web:aeba41492e9b49cd650da4",
+  measurementId: "G-B7YLP9BBE9"
+};
+
+// Inicializa o Firebase (web usa persistência padrão do browser)
+const app = initializeApp(firebaseConfig);
+
+export const auth = getAuth(app);
+export const db = getFirestore(app);
