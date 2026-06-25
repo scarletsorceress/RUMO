@@ -41,3 +41,20 @@ export interface Message {
   authorName: string;
   createdAt: Date;
 }
+
+export interface Meeting {
+  id: string;
+  teamId: string;
+  teamName: string;
+  title: string;
+  description?: string;
+  /** ISO date string, e.g. "2025-07-10" */
+  date: string;
+  /** "HH:MM" format */
+  startTime: string;
+  /** "HH:MM" format */
+  endTime: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+}

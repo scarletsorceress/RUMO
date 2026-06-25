@@ -1,7 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -90,55 +92,82 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Olá, {userName}! 👋</Text>
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleText}>{userRole}</Text>
+        <View style={styles.headerTop}>
+          <View>
+            <Text style={styles.greeting}>Olá, {userName}! 👋</Text>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>{userRole}</Text>
+            </View>
           </View>
+          <TouchableOpacity
+            style={styles.calendarHeaderBtn}
+            onPress={() => router.push('/calendario')}
+          >
+            <Ionicons name="calendar" size={22} color={Colors.white} />
+          </TouchableOpacity>
         </View>
       </View>
 
-      <View style={styles.content}>
-        <Text style={styles.sectionTitle}>Minhas Equipes</Text>
+      <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
 
-        {loadingTeams ? (
-          <Text style={styles.loadingText}>Carregando equipes...</Text>
-        ) : teams.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>📂</Text>
-            <Text style={styles.emptyText}>
-              Você ainda não possui equipes vinculadas ao seu perfil de{' '}
-              {userRole.toLowerCase()}.
-            </Text>
-          </View>
-        ) : (
-          teams.map((team) => (
-            <TouchableOpacity
-              key={team.id}
-              style={styles.teamCard}
-              onPress={() => openTeamModal(team)}
-            >
-              <Text style={styles.teamName}>{team.name}</Text>
-              <Text style={styles.teamTopic} numberOfLines={2}>{team.topic}</Text>
-            </TouchableOpacity>
-          ))
-        )}
-
-        {userRole === 'ORIENTADOR' && (
+          {/* Quick access: Calendar */}
           <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => router.push('/criar-equipe')}
+            style={styles.calendarCard}
+            onPress={() => router.push('/calendario')}
+            activeOpacity={0.85}
           >
-            <Text style={styles.actionButtonText}>+ Criar Nova Equipe</Text>
+            <View style={styles.calendarCardIcon}>
+              <Ionicons name="calendar" size={28} color={Colors.white} />
+            </View>
+            <View style={styles.calendarCardText}>
+              <Text style={styles.calendarCardTitle}>Calendário</Text>
+              <Text style={styles.calendarCardSub}>Ver e agendar chamadas da equipe</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.teamsPurple} />
           </TouchableOpacity>
-        )}
-      </View>
 
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Text style={styles.logoutText}>Sair do Sistema</Text>
-        </TouchableOpacity>
-      </View>
+          <Text style={styles.sectionTitle}>Minhas Equipes</Text>
+
+          {loadingTeams ? (
+            <Text style={styles.loadingText}>Carregando equipes...</Text>
+          ) : teams.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyIcon}>📂</Text>
+              <Text style={styles.emptyText}>
+                Você ainda não possui equipes vinculadas ao seu perfil de{' '}
+                {userRole.toLowerCase()}.
+              </Text>
+            </View>
+          ) : (
+            teams.map((team) => (
+              <TouchableOpacity
+                key={team.id}
+                style={styles.teamCard}
+                onPress={() => openTeamModal(team)}
+              >
+                <Text style={styles.teamName}>{team.name}</Text>
+                <Text style={styles.teamTopic} numberOfLines={2}>{team.topic}</Text>
+              </TouchableOpacity>
+            ))
+          )}
+
+          {userRole === 'ORIENTADOR' && (
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => router.push('/criar-equipe')}
+            >
+              <Text style={styles.actionButtonText}>+ Criar Nova Equipe</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.footer}>
+          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <Text style={styles.logoutText}>Sair do Sistema</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
 
       <FileManagerModal
         visible={modalVisible}
@@ -165,6 +194,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 4,
   },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  calendarHeaderBtn: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 20,
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   greeting: { fontSize: 24, fontWeight: 'bold', color: Colors.white, marginBottom: 8 },
   roleBadge: {
     backgroundColor: Colors.success,
@@ -174,7 +216,35 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   roleText: { color: Colors.white, fontWeight: 'bold', fontSize: 12, letterSpacing: 1 },
-  content: { flex: 1, padding: 25 },
+  scrollContent: { flex: 1 },
+  content: { padding: 25 },
+  calendarCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    marginBottom: 22,
+    borderWidth: 1,
+    borderColor: '#E0E0F0',
+    elevation: 2,
+    shadowColor: Colors.teamsPurple,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  calendarCardIcon: {
+    backgroundColor: Colors.teamsPurple,
+    borderRadius: 12,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  calendarCardText: { flex: 1 },
+  calendarCardTitle: { fontSize: 16, fontWeight: '700', color: Colors.primary },
+  calendarCardSub: { fontSize: 13, color: Colors.textMuted, marginTop: 2 },
   sectionTitle: { fontSize: 20, fontWeight: 'bold', color: Colors.primary, marginBottom: 15 },
   emptyCard: {
     backgroundColor: Colors.white,
