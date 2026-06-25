@@ -54,11 +54,11 @@ export default function TeamChatScreen() {
     if (!newMessage.trim() || typeof id !== 'string') return;
 
     const text = newMessage.trim();
-    setNewMessage(''); // Clear input immediately for better UX
+    setNewMessage('');
 
     const success = await ChatService.sendMessage(id, text);
     if (!success) {
-      setNewMessage(text); // Restore on failure
+      setNewMessage(text);
     }
   };
 
@@ -89,9 +89,9 @@ export default function TeamChatScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
             <Ionicons name="chevron-back" size={28} color={Colors.white} />
@@ -100,12 +100,8 @@ export default function TeamChatScreen() {
             <Text style={styles.headerTitle}>{team?.name || 'Carregando...'}</Text>
             <Text style={styles.headerSubtitle}>{team?.topic || '...'}</Text>
           </View>
-          <TouchableOpacity style={styles.headerIcon}>
-            <Ionicons name="information-circle-outline" size={26} color={Colors.white} />
-          </TouchableOpacity>
         </View>
 
-        {/* Messages */}
         <FlatList
           ref={flatListRef}
           data={messages}
@@ -115,12 +111,7 @@ export default function TeamChatScreen() {
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
         />
 
-        {/* Input Bar */}
         <View style={styles.inputContainer}>
-          <TouchableOpacity style={styles.attachButton}>
-            <Ionicons name="add" size={28} color={Colors.teamsPurple} />
-          </TouchableOpacity>
-
           <View style={styles.textInputWrapper}>
             <TextInput
               style={styles.textInput}
@@ -129,6 +120,8 @@ export default function TeamChatScreen() {
               value={newMessage}
               onChangeText={setNewMessage}
               multiline
+              onSubmitEditing={handleSend}
+              blurOnSubmit={false}
             />
           </View>
 
@@ -140,7 +133,7 @@ export default function TeamChatScreen() {
             <Ionicons
               name="send"
               size={20}
-              color={newMessage.trim() ? Colors.white : '#A6A6A6'}
+              color={newMessage.trim() ? Colors.white : Colors.textLight}
             />
           </TouchableOpacity>
         </View>
@@ -150,10 +143,11 @@ export default function TeamChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.teamsBlue },
+  safeArea: { flex: 1, backgroundColor: Colors.primary },
   container: { flex: 1, backgroundColor: '#F3F2F1' },
+
   header: {
-    backgroundColor: Colors.teamsBlue,
+    backgroundColor: Colors.primary,
     paddingHorizontal: 15,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -167,59 +161,66 @@ const styles = StyleSheet.create({
   backButton: { marginRight: 10, padding: 5 },
   headerTitleContainer: { flex: 1 },
   headerTitle: { color: Colors.white, fontSize: 18, fontWeight: 'bold' },
-  headerSubtitle: { color: '#E0E0E0', fontSize: 12 },
-  headerIcon: { padding: 5 },
-  chatList: { padding: 15, paddingBottom: 20 },
-  messageContainer: { marginBottom: 15, maxWidth: '80%' },
+  headerSubtitle: { color: '#B0BEC5', fontSize: 12 },
+
+  chatList: { padding: 15, paddingBottom: 8 },
+
+  messageContainer: { marginBottom: 12, maxWidth: '80%' },
   myMessageContainer: { alignSelf: 'flex-end' },
   otherMessageContainer: { alignSelf: 'flex-start' },
   messageAuthor: { fontSize: 12, color: '#605E5C', marginBottom: 4, marginLeft: 4 },
   messageBubble: {
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 16,
     elevation: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 1,
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
   },
-  myBubble: { backgroundColor: '#E5E5F1', borderBottomRightRadius: 2 },
-  otherBubble: { backgroundColor: Colors.white, borderBottomLeftRadius: 2 },
-  messageText: { fontSize: 15, lineHeight: 20 },
-  myMessageText: { color: '#242424' },
+  myBubble: {
+    backgroundColor: Colors.primary,
+    borderBottomRightRadius: 4,
+  },
+  otherBubble: {
+    backgroundColor: Colors.white,
+    borderBottomLeftRadius: 4,
+  },
+  messageText: { fontSize: 15, lineHeight: 21 },
+  myMessageText: { color: Colors.white },
   otherMessageText: { color: '#242424' },
-  messageTime: { fontSize: 10, color: '#A19F9D', marginTop: 4, alignSelf: 'flex-end' },
+  messageTime: { fontSize: 10, color: '#A19F9D', marginTop: 3, alignSelf: 'flex-end' },
+
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 10,
+    paddingBottom: Platform.OS === 'ios' ? 16 : 10,
     backgroundColor: Colors.white,
     borderTopWidth: 1,
     borderTopColor: '#EDEBE9',
+    gap: 8,
   },
-  attachButton: { padding: 10, marginBottom: 2 },
   textInputWrapper: {
     flex: 1,
     backgroundColor: '#F3F2F1',
-    borderRadius: 20,
-    minHeight: 40,
-    maxHeight: 100,
+    borderRadius: 22,
+    minHeight: 44,
+    maxHeight: 120,
     justifyContent: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    marginHorizontal: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
-  textInput: { fontSize: 15, color: '#242424', maxHeight: 80 },
+  textInput: { fontSize: 15, color: '#242424', maxHeight: 100 },
   sendButton: {
-    backgroundColor: Colors.teamsPurple,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    backgroundColor: Colors.primary,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 5,
   },
-  sendButtonDisabled: { backgroundColor: '#F3F2F1' },
+  sendButtonDisabled: { backgroundColor: '#E0E0E0' },
 });
