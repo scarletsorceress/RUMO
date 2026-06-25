@@ -22,9 +22,9 @@ const MONTHS = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
-// Color palette for team badges
+// Color palette for team badges (uses the app's own palette)
 const TEAM_COLORS = [
-  '#5B5FC7', '#27AE60', '#E67E22', '#2980B9', '#8E44AD',
+  '#003366', '#27AE60', '#E67E22', '#2980B9', '#8E44AD',
   '#E74C3C', '#1ABC9C', '#F39C12',
 ];
 
@@ -139,12 +139,7 @@ export default function CalendarioScreen() {
           <Text style={styles.headerTitle}>Calendário</Text>
           <Text style={styles.headerSubtitle}>Chamadas agendadas</Text>
         </View>
-        <TouchableOpacity
-          style={styles.newButton}
-          onPress={() => router.push('/agendar-chamada')}
-        >
-          <Ionicons name="add" size={22} color={Colors.white} />
-        </TouchableOpacity>
+        <Ionicons name="notifications-outline" size={22} color="rgba(255,255,255,0.6)" />
       </View>
 
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -364,14 +359,7 @@ const styles = StyleSheet.create({
   headerCenter: { flex: 1 },
   headerTitle: { color: Colors.white, fontSize: 20, fontWeight: 'bold' },
   headerSubtitle: { color: '#B0BEC5', fontSize: 12, marginTop: 1 },
-  newButton: {
-    backgroundColor: Colors.teamsPurple,
-    borderRadius: 20,
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+
 
   scroll: { flex: 1, backgroundColor: Colors.background },
 
@@ -422,7 +410,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   cellSelected: {
-    backgroundColor: '#EEF0FF',
+    backgroundColor: '#E8F0F8',
   },
   dayCircle: {
     width: 32,
@@ -433,13 +421,13 @@ const styles = StyleSheet.create({
   },
   todayCircle: {
     borderWidth: 2,
-    borderColor: Colors.teamsPurple,
+    borderColor: Colors.primary,
   },
   selectedCircle: {
-    backgroundColor: Colors.teamsPurple,
+    backgroundColor: Colors.primary,
   },
   dayText: { fontSize: 14, color: Colors.textPrimary, fontWeight: '500' },
-  todayText: { color: Colors.teamsPurple, fontWeight: '700' },
+  todayText: { color: Colors.primary, fontWeight: '700' },
   selectedText: { color: Colors.white, fontWeight: '700' },
   dotsRow: { flexDirection: 'row', marginTop: 2, gap: 2 },
   dot: { width: 5, height: 5, borderRadius: 3 },
@@ -476,7 +464,7 @@ const styles = StyleSheet.create({
   },
   emptyDayText: { color: Colors.textMuted, marginTop: 10, fontSize: 14 },
   scheduleHereBtn: { marginTop: 12 },
-  scheduleHereBtnText: { color: Colors.teamsPurple, fontWeight: '600', fontSize: 14 },
+  scheduleHereBtnText: { color: Colors.success, fontWeight: '600', fontSize: 14 },
 
   // Meeting card
   meetingCard: {
@@ -515,21 +503,21 @@ const styles = StyleSheet.create({
   upcomingContent: { flex: 1, paddingHorizontal: 12, paddingVertical: 12 },
   upcomingTitle: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary, marginBottom: 2 },
   upcomingMeta: { fontSize: 12, color: Colors.textMuted },
-  upcomingTeam: { fontSize: 12, color: Colors.teamsPurple, marginTop: 2, fontWeight: '500' },
+  upcomingTeam: { fontSize: 12, color: Colors.primary, marginTop: 2, fontWeight: '600' },
 
   // FAB
   fab: {
     position: 'absolute',
     bottom: 24,
     right: 24,
-    backgroundColor: Colors.teamsPurple,
+    backgroundColor: Colors.success,
     width: 56,
     height: 56,
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
-    shadowColor: Colors.teamsPurple,
+    shadowColor: Colors.success,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,

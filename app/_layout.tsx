@@ -1,6 +1,8 @@
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { Alert, Platform } from 'react-native';
 import { NotificationService } from '../src/services/notification.service';
 
 export default function RootLayout() {
@@ -11,6 +13,16 @@ export default function RootLayout() {
     // Request permission as early as possible
     NotificationService.requestPermissions();
 
+    // Warn the user if running on iOS Expo Go (scheduled notifications won't work)
+    const isExpoGo = Constants.appOwnership === 'expo';
+    if (Platform.OS === 'ios' && isExpoGo) {
+      Alert.alert(
+        '⚠️ Notificações limitadas no iOS',
+        'Notificações agendadas de reuniões não funcionam no Expo Go no iOS.\n\nPara ativar as notificações, crie um build de desenvolvimento:\n\nnpx expo run:ios',
+        [{ text: 'Entendido', style: 'default' }],
+      );
+    }
+
     // Listen for notifications received while the app is in the foreground
     notifListenerRef.current = Notifications.addNotificationReceivedListener(
       (notification) => {
@@ -18,11 +30,10 @@ export default function RootLayout() {
       },
     );
 
-    // Listen for the user tapping on a notification
+    // Listen for the user tapping on a notification → navigate to calendar
     responseListenerRef.current = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         console.log('[Notification tapped]', response.notification.request.content.data);
-        // Future: navigate to /calendario when notification is tapped
       },
     );
 

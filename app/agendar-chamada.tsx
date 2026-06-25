@@ -216,7 +216,7 @@ export default function AgendarChamadaScreen() {
                   {t.name}
                 </Text>
                 {selectedTeam?.id === t.id && (
-                  <Ionicons name="checkmark" size={18} color={Colors.teamsPurple} />
+                  <Ionicons name="checkmark" size={18} color={Colors.primary} />
                 )}
               </TouchableOpacity>
             ))}
@@ -288,7 +288,7 @@ export default function AgendarChamadaScreen() {
 
           {/* Selected date display */}
           <View style={styles.calSelectedBanner}>
-            <Ionicons name="calendar-outline" size={16} color={Colors.teamsPurple} />
+            <Ionicons name="calendar-outline" size={16} color={Colors.primary} />
             <Text style={styles.calSelectedBannerText}>
               Selecionado: {displayDate(isoSelected)}
             </Text>
@@ -300,7 +300,7 @@ export default function AgendarChamadaScreen() {
           <View style={styles.timeCol}>
             <Text style={styles.label}>Início</Text>
             <TouchableOpacity style={styles.selector} onPress={() => openTimePicker('start')}>
-              <Ionicons name="time-outline" size={18} color={Colors.teamsPurple} style={styles.fieldIcon} />
+              <Ionicons name="time-outline" size={18} color={Colors.primary} style={styles.fieldIcon} />
               <Text style={styles.selectorText}>{startTime.hour}:{startTime.minute}</Text>
             </TouchableOpacity>
           </View>
@@ -310,7 +310,7 @@ export default function AgendarChamadaScreen() {
           <View style={styles.timeCol}>
             <Text style={styles.label}>Término</Text>
             <TouchableOpacity style={styles.selector} onPress={() => openTimePicker('end')}>
-              <Ionicons name="time-outline" size={18} color={Colors.teamsBlue} style={styles.fieldIcon} />
+              <Ionicons name="time-outline" size={18} color={Colors.primary} style={styles.fieldIcon} />
               <Text style={styles.selectorText}>{endTime.hour}:{endTime.minute}</Text>
             </TouchableOpacity>
           </View>
@@ -484,9 +484,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
-  dropdownItemActive: { backgroundColor: '#EEF0FF' },
+  dropdownItemActive: { backgroundColor: '#E8F0F8' },
   dropdownItemText: { flex: 1, fontSize: 15, color: Colors.textPrimary },
-  dropdownItemTextActive: { color: Colors.teamsPurple, fontWeight: '600' },
+  dropdownItemTextActive: { color: Colors.primary, fontWeight: '600' },
 
   // ── Calendar ──────────────────────────────────────────────────────────────
   calendarCard: {
@@ -541,10 +541,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  calTodayCircle: { borderWidth: 2, borderColor: Colors.teamsPurple },
-  calSelectedCircle: { backgroundColor: Colors.teamsPurple },
+  calTodayCircle: { borderWidth: 2, borderColor: Colors.primary },
+  calSelectedCircle: { backgroundColor: Colors.primary },
   calDayText: { fontSize: 14, color: Colors.textPrimary, fontWeight: '500' },
-  calTodayText: { color: Colors.teamsPurple, fontWeight: '700' },
+  calTodayText: { color: Colors.primary, fontWeight: '700' },
   calSelectedText: { color: Colors.white, fontWeight: '700' },
   calSelectedBanner: {
     flexDirection: 'row',
@@ -554,9 +554,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: Colors.borderLight,
-    backgroundColor: '#F5F4FF',
+    backgroundColor: '#EBF4EF',
   },
-  calSelectedBannerText: { fontSize: 14, fontWeight: '600', color: Colors.teamsPurple },
+  calSelectedBannerText: { fontSize: 14, fontWeight: '600', color: Colors.success },
 
   // ── Time row ──────────────────────────────────────────────────────────────
   timeRow: { flexDirection: 'row', alignItems: 'flex-end' },
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
 
   // ── Submit ────────────────────────────────────────────────────────────────
   submitButton: {
-    backgroundColor: Colors.teamsPurple,
+    backgroundColor: Colors.success,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     marginTop: 28,
     elevation: 3,
-    shadowColor: Colors.teamsPurple,
+    shadowColor: Colors.success,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
@@ -632,20 +632,20 @@ const styles = StyleSheet.create({
   },
   minuteChip: { flex: 1 },
   timeChipActive: {
-    backgroundColor: Colors.teamsPurple,
-    borderColor: Colors.teamsPurple,
+    backgroundColor: Colors.success,
+    borderColor: Colors.success,
   },
   timeChipText: { fontSize: 14, color: Colors.textPrimary, fontWeight: '500' },
   timeChipTextActive: { color: Colors.white, fontWeight: '700' },
   timePreview: {
     alignSelf: 'center',
     marginVertical: 14,
-    backgroundColor: '#EEF0FF',
+    backgroundColor: '#E8F0F8',
     paddingHorizontal: 28,
     paddingVertical: 12,
     borderRadius: 12,
   },
-  timePreviewText: { fontSize: 36, fontWeight: '800', color: Colors.teamsPurple, letterSpacing: 2 },
+  timePreviewText: { fontSize: 36, fontWeight: '800', color: Colors.success, letterSpacing: 2 },
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 4 },
   modalCancel: {
     flex: 1,
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 13,
     borderRadius: 10,
-    backgroundColor: Colors.teamsPurple,
+    backgroundColor: Colors.success,
     alignItems: 'center',
   },
   modalConfirmText: { fontSize: 15, fontWeight: '700', color: Colors.white },
