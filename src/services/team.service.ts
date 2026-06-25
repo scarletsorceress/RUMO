@@ -12,7 +12,6 @@ import { db } from '../../lib/firebase';
 import { Team } from '../types';
 import { AuthService } from './auth.service';
 
-/** Maps a raw Firestore document to a typed Team. */
 function mapDocToTeam(id: string, data: any): Team {
   return {
     id,
@@ -24,10 +23,6 @@ function mapDocToTeam(id: string, data: any): Team {
 }
 
 export const TeamService = {
-  /**
-   * Creates a new team. Only advisors are allowed to perform this action.
-   * Validates that no advisor email is included in the student list.
-   */
   create: async (
     name: string,
     topic: string,
@@ -47,9 +42,8 @@ export const TeamService = {
         .map((email) => email.toLowerCase().trim())
         .filter((email) => email.length > 0);
 
-      // Ensure no advisor email is listed as a student
       if (studentEmails.length > 0) {
-        const chunk = studentEmails.slice(0, 10); // Firestore 'in' limit is 10
+        const chunk = studentEmails.slice(0, 10); // Firestore limita 'in' a 10 itens
         const snapshot = await getDocs(
           query(collection(db, 'usuarios'), where('email', 'in', chunk)),
         );
@@ -78,10 +72,6 @@ export const TeamService = {
     }
   },
 
-  /**
-   * Real-time listener for the current user's teams.
-   * Returns the unsubscribe function.
-   */
   listenToMyTeams: async (callback: (teams: Team[]) => void) => {
     const user = AuthService.getCurrentUser();
     if (!user || !user.email) return () => {};
@@ -103,7 +93,6 @@ export const TeamService = {
     });
   },
 
-  /** Fetches a single team by its Firestore document ID. */
   getTeamById: async (id: string): Promise<Team | null> => {
     try {
       const docSnap = await getDoc(doc(db, 'equipes', id));

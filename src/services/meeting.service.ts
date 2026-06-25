@@ -13,7 +13,6 @@ import { Meeting } from '../types';
 import { AuthService } from './auth.service';
 import { NotificationService } from './notification.service';
 
-/** Maps a raw Firestore document to a typed Meeting. */
 function mapDocToMeeting(id: string, data: any): Meeting {
   return {
     id,
@@ -31,10 +30,6 @@ function mapDocToMeeting(id: string, data: any): Meeting {
 }
 
 export const MeetingService = {
-  /**
-   * Creates a new meeting in Firestore under the 'reunioes' collection.
-   * Both students and advisors can schedule meetings for their teams.
-   */
   create: async (data: {
     teamId: string;
     teamName: string;
@@ -64,7 +59,7 @@ export const MeetingService = {
         createdAt: new Date().toISOString(),
       });
 
-      // Schedule local notifications (15 min before + on start time)
+      // Constrói o objeto localmente para agendar as notificações sem buscar o doc novamente
       const newMeeting: Meeting = {
         id: docRef.id,
         teamId: data.teamId,
@@ -87,11 +82,8 @@ export const MeetingService = {
     }
   },
 
-  /**
-   * Real-time listener for all meetings belonging to the current user's teams.
-   * Fetches the user's teams first, then subscribes to meetings for those teamIds.
-   * Returns an unsubscribe function.
-   */
+  // Firestore não permite consultar reuniões de múltiplas equipes diretamente,
+  // então primeiro ouvimos as equipes do usuário e depois filtramos as reuniões.
   listenToMyMeetings: async (
     callback: (meetings: Meeting[]) => void,
   ): Promise<() => void> => {
@@ -101,14 +93,12 @@ export const MeetingService = {
     const profile = await AuthService.getProfile(user.uid);
     if (!profile) return () => {};
 
-    // Get the user's teams to filter meetings
     const teamsRef = collection(db, 'equipes');
     const teamsQuery =
       profile.role === 'orientador'
         ? query(teamsRef, where('idOrientador', '==', user.uid))
         : query(teamsRef, where('emailsAlunos', 'array-contains', user.email!));
 
-    // We use a one-time snapshot for teams, then subscribe to meetings
     return new Promise<() => void>((resolve) => {
       const unsubTeams = onSnapshot(teamsQuery, (teamsSnapshot) => {
         const teamIds = teamsSnapshot.docs.map((d) => d.id);
@@ -119,7 +109,7 @@ export const MeetingService = {
           return;
         }
 
-        // Firestore 'in' supports up to 30 items
+        // Firestore limita a cláusula 'in' a 30 itens
         const chunk = teamIds.slice(0, 30);
         const meetingsQuery = query(
           collection(db, 'reunioes'),
@@ -142,12 +132,8 @@ export const MeetingService = {
     });
   },
 
-  /**
-   * Deletes a meeting. Only the creator can delete.
-   */
   delete: async (meetingId: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      // Cancel local notifications before removing from Firestore
       await NotificationService.cancelMeetingNotifications(meetingId);
       await deleteDoc(doc(db, 'reunioes', meetingId));
       return { success: true };

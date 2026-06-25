@@ -20,7 +20,6 @@ import {
 import { auth, db, firebaseConfig } from '../../lib/firebase';
 import { Role, UserProfile } from '../types';
 
-/** Maps a raw Firestore document to a typed UserProfile. */
 function mapDocToProfile(id: string, data: any): UserProfile {
   return {
     id,
@@ -34,9 +33,6 @@ function mapDocToProfile(id: string, data: any): UserProfile {
 }
 
 export const AuthService = {
-  /**
-   * Signs in the user and marks them as online in Firestore.
-   */
   login: async (email: string, password: string) => {
     const credential = await signInWithEmailAndPassword(
       auth,
@@ -45,7 +41,7 @@ export const AuthService = {
     );
     const user = credential.user;
 
-    // Block deactivated accounts before marking them online
+    // Contas desativadas são bloqueadas antes de marcar como online
     const profile = await getDoc(doc(db, 'usuarios', user.uid));
     if (profile.exists() && profile.data().isActive === false) {
       await signOut(auth);
@@ -60,10 +56,7 @@ export const AuthService = {
     return user;
   },
 
-  /**
-   * Creates a new user (student or advisor) while keeping the admin session active.
-   * Uses a temporary secondary Firebase app so the admin's session is not replaced.
-   */
+  // Usa um app Firebase secundário para criar o usuário sem encerrar a sessão do admin.
   registerUser: async (
     fullName: string,
     email: string,
@@ -112,9 +105,6 @@ export const AuthService = {
     }
   },
 
-  /**
-   * Signs out the user and marks them as offline in Firestore.
-   */
   logout: async () => {
     const user = auth.currentUser;
     if (user) {
@@ -139,9 +129,6 @@ export const AuthService = {
     }
   },
 
-  /**
-   * Real-time listener for all users. Returns the unsubscribe function.
-   */
   listenToAllUsers: (callback: (users: UserProfile[]) => void) => {
     const q = query(collection(db, 'usuarios'), orderBy('nome_completo'));
     return onSnapshot(q, (snapshot) => {
@@ -152,10 +139,7 @@ export const AuthService = {
     });
   },
 
-  /**
-   * Updates editable fields of a user in Firestore.
-   * Maps English field names back to the Firestore schema.
-   */
+  // Mapeia os campos em inglês do app para o schema em português do Firestore.
   updateUser: async (
     uid: string,
     data: { fullName?: string; email?: string; role?: Role },
@@ -174,16 +158,9 @@ export const AuthService = {
     }
   },
 
-  /**
-   * Deactivates a user by setting isActive: false in Firestore.
-   *
-   * We intentionally do NOT delete the Firebase Auth account here because
-   * the client SDK cannot delete other users' Auth accounts — only the
-   * Firebase Admin SDK (server-side) can do that. Hard-deleting the Firestore
-   * document while leaving the Auth account would permanently block re-creation
-   * of the same email address. Soft-delete avoids this problem and also
-   * preserves data integrity (messages, files, etc. keep a valid author reference).
-   */
+  // Soft-delete: o SDK cliente não consegue deletar contas Auth de outros usuários
+  // (apenas o Admin SDK pode). Desativar via isActive preserva referências de
+  // mensagens e arquivos e evita bloquear o re-cadastro do mesmo e-mail.
   deactivateUser: async (uid: string) => {
     try {
       await updateDoc(doc(db, 'usuarios', uid), {
@@ -197,14 +174,9 @@ export const AuthService = {
     }
   },
 
-  /**
-   * Reactivates a soft-deleted user.
-   */
   reactivateUser: async (uid: string) => {
     try {
-      await updateDoc(doc(db, 'usuarios', uid), {
-        isActive: true,
-      });
+      await updateDoc(doc(db, 'usuarios', uid), { isActive: true });
       return { success: true };
     } catch (error) {
       console.error('Error reactivating user:', error);

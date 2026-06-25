@@ -41,18 +41,15 @@ export default function AdminScreen() {
 
   const [adminName, setAdminName] = useState('Admin');
 
-  // Create user form state
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<EditableRole>('aluno');
   const [creating, setCreating] = useState(false);
 
-  // Users list state
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
 
-  // Edit modal state
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
 
   useEffect(() => {
@@ -158,7 +155,6 @@ export default function AdminScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Header */}
         <View style={styles.header}>
           <View>
             <Text style={styles.headerGreeting}>Olá, {adminName} 👋</Text>
@@ -176,7 +172,6 @@ export default function AdminScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Create User Section */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               <Ionicons name="person-add" size={18} color={Colors.primary} /> Criar Novo Usuário
@@ -248,7 +243,6 @@ export default function AdminScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Users List Section */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View>
@@ -275,7 +269,6 @@ export default function AdminScreen() {
             ) : (
               users.map((u) => (
                 <View key={u.id} style={[styles.userCard, !u.isActive && styles.userCardInactive]}>
-                  {/* Avatar with presence indicator */}
                   <View style={styles.avatarWrapper}>
                     <View style={[styles.avatar, !u.isActive && styles.avatarInactive]}>
                       <Text style={styles.avatarText}>
@@ -292,7 +285,6 @@ export default function AdminScreen() {
                     )}
                   </View>
 
-                  {/* User Info */}
                   <View style={styles.userInfo}>
                     <Text style={[styles.userName, !u.isActive && styles.textInactive]}>
                       {u.fullName}
@@ -315,7 +307,6 @@ export default function AdminScreen() {
                     </View>
                   </View>
 
-                  {/* Actions */}
                   <View style={styles.userActions}>
                     <TouchableOpacity
                       style={styles.actionIcon}

@@ -1,4 +1,3 @@
-/** User roles in the system. */
 export type Role = 'aluno' | 'orientador' | 'admin';
 
 export interface UserProfile {
@@ -7,7 +6,7 @@ export interface UserProfile {
   role: Role;
   fullName: string;
   isOnline?: boolean;
-  lastSeen?: any; // Firestore Timestamp
+  lastSeen?: any;
   isActive?: boolean;
 }
 
@@ -48,12 +47,9 @@ export interface Meeting {
   teamName: string;
   title: string;
   description?: string;
-  /** ISO date string, e.g. "2025-07-10" */
-  date: string;
-  /** "HH:MM" format */
-  startTime: string;
-  /** "HH:MM" format */
-  endTime: string;
+  date: string;       // formato: "YYYY-MM-DD"
+  startTime: string;  // formato: "HH:MM"
+  endTime: string;    // formato: "HH:MM"
   createdBy: string;
   createdByName: string;
   createdAt: string;

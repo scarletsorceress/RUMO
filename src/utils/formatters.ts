@@ -1,4 +1,3 @@
-/** Formats a byte count into a human-readable file size string. */
 export function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B';
   const k = 1024;
@@ -7,7 +6,6 @@ export function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-/** Formats an ISO date string into a localized date + time string. */
 export function formatDateTime(isoString: string): string {
   if (!isoString) return '';
   const date = new Date(isoString);
@@ -18,7 +16,6 @@ export function formatDateTime(isoString: string): string {
   );
 }
 
-/** Formats a Firestore Timestamp or date into a relative "X ago" string. */
 export function formatRelativeTime(lastSeen: any): string {
   if (!lastSeen) return 'Nunca visto';
   const date = lastSeen.toDate ? lastSeen.toDate() : new Date(lastSeen);
@@ -32,7 +29,6 @@ export function formatRelativeTime(lastSeen: any): string {
   return `há ${days}d`;
 }
 
-/** Capitalizes the first letter of each word in a string. */
 export function capitalizeWords(str: string): string {
   return str
     .split(' ')

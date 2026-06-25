@@ -96,7 +96,6 @@ export function FileManagerModal({ visible, team, onClose, onOpenChat }: Props) 
       <View style={styles.overlay}>
         <View style={styles.card}>
 
-          {/* Header */}
           <View style={styles.header}>
             <View style={styles.titleContainer}>
               <Text style={styles.title}>{team?.name || 'Equipe'}</Text>
@@ -107,7 +106,6 @@ export function FileManagerModal({ visible, team, onClose, onOpenChat }: Props) 
             </TouchableOpacity>
           </View>
 
-          {/* File History */}
           <Text style={styles.sectionLabel}>Histórico de Versões</Text>
 
           <View style={styles.listContainer}>
@@ -158,7 +156,6 @@ export function FileManagerModal({ visible, team, onClose, onOpenChat }: Props) 
             )}
           </View>
 
-          {/* Upload */}
           <Text style={styles.sectionLabel}>Novo Envio</Text>
 
           <TouchableOpacity
@@ -178,7 +175,6 @@ export function FileManagerModal({ visible, team, onClose, onOpenChat }: Props) 
             <Text style={styles.dropzoneSubtext}>Apenas arquivos .pdf e .docx são aceitos</Text>
           </TouchableOpacity>
 
-          {/* Actions */}
           <View style={styles.actions}>
             <TouchableOpacity style={styles.chatButton} onPress={onOpenChat}>
               <Ionicons

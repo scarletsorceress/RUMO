@@ -4,12 +4,8 @@ import { TeamFile } from '../types';
 import { AuthService } from './auth.service';
 
 export const DocumentService = {
-  /**
-   * Uploads a file and saves its metadata to Firestore.
-   *
-   * Files under ~950 KB are stored as Base64 directly in Firestore.
-   * Larger files are uploaded to Catbox.moe (external free host).
-   */
+  // Arquivos < 950 KB são armazenados como Base64 no Firestore.
+  // Arquivos maiores são enviados para o Catbox.moe (host externo gratuito).
   uploadFile: async (
     teamId: string,
     teamName: string,
@@ -41,7 +37,6 @@ export const DocumentService = {
       const isBelowSizeLimit = fileSize < 950000;
 
       if (isBelowSizeLimit) {
-        // Store as Base64 inside Firestore
         const blob: any = await new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           xhr.onload = () => resolve(xhr.response);
@@ -60,7 +55,6 @@ export const DocumentService = {
 
         if (blob && typeof blob.close === 'function') blob.close();
       } else {
-        // Upload to Catbox.moe for files larger than the Firestore limit
         try {
           const mimeType =
             extension === 'pdf'
@@ -86,7 +80,7 @@ export const DocumentService = {
           }
         } catch (uploadError: any) {
           console.error('Catbox upload failed:', uploadError);
-          // Safe fallback when offline or API unreachable
+          // Fallback quando offline ou API indisponível
           downloadUrl = `https://exemplo.com/tcc/arquivos_simulados/${fileName}`;
         }
       }
@@ -116,11 +110,6 @@ export const DocumentService = {
     }
   },
 
-  /**
-   * Real-time listener for all files belonging to a team.
-   * Results are sorted newest-first on the client side.
-   * Returns the unsubscribe function.
-   */
   listenToTeamFiles: (
     teamId: string,
     callback: (files: TeamFile[]) => void,

@@ -4,7 +4,6 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { Meeting } from '../types';
 
-// ─── Notification handler (shown even when app is in foreground) ─────────────
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -13,19 +12,14 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// ─── Expo Go detection ───────────────────────────────────────────────────────
-/**
- * Returns true when running inside Expo Go.
- * Scheduled local notifications with future date triggers are NOT supported
- * in Expo Go on iOS — a native development build is required.
- */
+// Notificações agendadas com data futura não funcionam no Expo Go no iOS.
+// É necessário um build nativo: npx expo run:ios
 function isExpoGo(): boolean {
   return Constants.appOwnership === 'expo';
 }
 
-// ─── Storage helpers ─────────────────────────────────────────────────────────
 const STORAGE_KEY = '@rumo:meeting_notifications';
-type NotifMap = Record<string, string[]>; // meetingId → notificationId[]
+type NotifMap = Record<string, string[]>;
 
 async function getNotifMap(): Promise<NotifMap> {
   try {
@@ -40,23 +34,11 @@ async function saveNotifMap(map: NotifMap): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(map));
 }
 
-// ─── Service ─────────────────────────────────────────────────────────────────
-
 export const NotificationService = {
-  /**
-   * Detect if scheduled local notifications are supported on this device/runtime.
-   * Returns false for Expo Go on iOS (known limitation).
-   */
   isSchedulingSupported(): boolean {
-    if (Platform.OS === 'ios' && isExpoGo()) return false;
-    return true;
+    return !(Platform.OS === 'ios' && isExpoGo());
   },
 
-  /**
-   * Request system permission to show notifications.
-   * On iOS, also requests badge and sound entitlements.
-   * Returns true if granted.
-   */
   requestPermissions: async (): Promise<boolean> => {
     try {
       const { status: existing } = await Notifications.getPermissionsAsync();
@@ -71,13 +53,12 @@ export const NotificationService = {
             allowDisplayInCarPlay: false,
             allowCriticalAlerts: false,
             provideAppNotificationSettings: false,
-            allowProvisional: true, // allows provisional delivery on iOS (quiet notifications)
+            allowProvisional: true,
           },
         });
         finalStatus = status;
       }
 
-      // Android notification channel
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('rumo-reunioes', {
           name: 'Reuniões',
@@ -96,25 +77,14 @@ export const NotificationService = {
     }
   },
 
-  /**
-   * Schedule two local notifications for a meeting:
-   *  • 15 minutes before start → reminder
-   *  • Exactly at start time   → "starting now"
-   *
-   * Uses TIME_INTERVAL trigger (seconds from now) for maximum compatibility.
-   * Skips past dates silently.
-   * Persists notification IDs in AsyncStorage for later cancellation.
-   *
-   * NOTE: On iOS with Expo Go this will silently skip scheduling because
-   * iOS requires a native build for local scheduled notifications.
-   */
+  // Agenda 2 notificações: 15 min antes e exatamente no início.
+  // Usa TIME_INTERVAL (segundos a partir de agora) para maior compatibilidade entre plataformas.
   scheduleMeetingNotifications: async (meeting: Meeting): Promise<void> => {
     try {
-      // iOS + Expo Go = not supported
       if (!NotificationService.isSchedulingSupported()) return;
 
       const map = await getNotifMap();
-      if (map[meeting.id]?.length > 0) return; // already scheduled
+      if (map[meeting.id]?.length > 0) return;
 
       const [year, month, day] = meeting.date.split('-').map(Number);
       const [hour, minute] = meeting.startTime.split(':').map(Number);
@@ -124,7 +94,6 @@ export const NotificationService = {
 
       const notifIds: string[] = [];
 
-      // ── 15-minute reminder ─────────────────────────────────────────────────
       const secondsToReminder = Math.floor((reminderDate.getTime() - now.getTime()) / 1000);
       if (secondsToReminder > 0) {
         const id = await Notifications.scheduleNotificationAsync({
@@ -144,7 +113,6 @@ export const NotificationService = {
         notifIds.push(id);
       }
 
-      // ── On-time notification ───────────────────────────────────────────────
       const secondsToStart = Math.floor((startDate.getTime() - now.getTime()) / 1000);
       if (secondsToStart > 0) {
         const id = await Notifications.scheduleNotificationAsync({
@@ -173,16 +141,11 @@ export const NotificationService = {
     }
   },
 
-  /**
-   * Cancel all scheduled notifications for a meeting and remove from storage.
-   */
   cancelMeetingNotifications: async (meetingId: string): Promise<void> => {
     try {
       const map = await getNotifMap();
       const ids = map[meetingId] ?? [];
-      await Promise.all(
-        ids.map((id) => Notifications.cancelScheduledNotificationAsync(id)),
-      );
+      await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
       delete map[meetingId];
       await saveNotifMap(map);
     } catch (error) {
@@ -190,12 +153,6 @@ export const NotificationService = {
     }
   },
 
-  /**
-   * Sync notifications for all current user meetings:
-   * - Schedule for new/unscheduled meetings.
-   * - Cancel for meetings that no longer exist.
-   * No-ops silently on iOS + Expo Go.
-   */
   syncMeetingsNotifications: async (meetings: Meeting[]): Promise<void> => {
     if (!NotificationService.isSchedulingSupported()) return;
 
@@ -203,14 +160,12 @@ export const NotificationService = {
       const map = await getNotifMap();
       const currentIds = new Set(meetings.map((m) => m.id));
 
-      // Cancel stale entries
       for (const meetingId of Object.keys(map)) {
         if (!currentIds.has(meetingId)) {
           await NotificationService.cancelMeetingNotifications(meetingId);
         }
       }
 
-      // Schedule for any meeting not yet registered
       for (const meeting of meetings) {
         await NotificationService.scheduleMeetingNotifications(meeting);
       }

@@ -11,7 +11,6 @@ import { Message } from '../types';
 import { AuthService } from './auth.service';
 
 export const ChatService = {
-  /** Sends a message to the team's chat subcollection. */
   sendMessage: async (teamId: string, text: string): Promise<boolean> => {
     try {
       const user = AuthService.getCurrentUser();
@@ -34,10 +33,6 @@ export const ChatService = {
     }
   },
 
-  /**
-   * Real-time listener for a team's messages, ordered chronologically.
-   * Returns the unsubscribe function.
-   */
   listenToMessages: (
     teamId: string,
     callback: (messages: Message[]) => void,
